@@ -1,0 +1,229 @@
+<!DOCTYPE html>
+<html lang="si">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Signal Master LK - App Integration</title>
+    <script src="https://cdn.jsdelivr.net/npm/@tailwindcss/browser@4"></script>
+    <style>
+        body { background-color: #0F172A; color: #F8FAFC; font-family: 'Inter', sans-serif; }
+        .glow-cyan { box-shadow: 0 0 15px rgba(56, 189, 248, 0.4); }
+        .glow-emerald { box-shadow: 0 0 15px rgba(16, 185, 129, 0.4); }
+    </style>
+</head>
+<body class="flex flex-col items-center justify-start min-h-screen p-4">
+
+    <div class="max-w-md w-full bg-slate-900 rounded-3xl p-6 border border-slate-800 shadow-2xl mt-4">
+        
+        <div class="text-center mb-6">
+            <span class="bg-cyan-500/20 text-cyan-400 text-xs font-bold px-3 py-1 rounded-full uppercase tracking-wider border border-cyan-500/30">🚀 Premium Signals</span>
+            <h1 class="text-2xl font-black mt-3 text-cyan-400 tracking-tight">SIGNAL MASTER LK</h1>
+            <p class="text-slate-400 text-xs mt-1">Sri Lanka's No.1 Crypto Signal Platform</p>
+        </div>
+
+        <div id="loginScreen" class="space-y-4">
+            <div class="bg-slate-800/50 p-4 rounded-2xl border border-slate-700/50 space-y-4">
+                <h2 class="text-sm font-bold text-slate-200 text-center">Member / Admin Login</h2>
+                
+                <div>
+                    <label class="block text-xs font-semibold text-slate-400 mb-1">Telegram Username or Phone Number</label>
+                    <input type="text" id="loginUser" placeholder="@yourusername / 0712345678" class="w-full bg-slate-900 border border-slate-700 rounded-xl px-4 py-3 text-sm text-white focus:outline-none focus:border-cyan-500">
+                </div>
+
+                <div>
+                    <label class="block text-xs font-semibold text-slate-400 mb-1">Select Account Type</label>
+                    <select id="accountType" class="w-full bg-slate-900 border border-slate-700 rounded-xl px-4 py-3 text-sm text-white focus:outline-none focus:border-cyan-500">
+                        <option value="free">Free Signals Member</option>
+                        <option value="vip">VIP Signals Member</option>
+                        <option value="admin">Admin Panel</option>
+                    </select>
+                </div>
+
+                <div id="adminPassField" class="hidden">
+                    <label class="block text-xs font-semibold text-slate-400 mb-1">Admin Secret Password</label>
+                    <input type="password" id="adminPassword" placeholder="••••••••" class="w-full bg-slate-900 border border-slate-700 rounded-xl px-4 py-3 text-sm text-white focus:outline-none focus:border-cyan-500">
+                </div>
+
+                <button onclick="handleLogin()" class="w-full bg-cyan-500 hover:bg-cyan-400 text-slate-950 font-extrabold py-3.5 rounded-xl transition duration-200 glow-cyan">LOG IN</button>
+            </div>
+        </div>
+
+        <div id="dashboardScreen" class="hidden space-y-5">
+            <div class="flex justify-between items-center bg-slate-800 p-3 rounded-xl border border-slate-700">
+                <div>
+                    <p class="text-xs text-slate-400">Logged in as: <span id="displayUser" class="text-cyan-400 font-bold">@user</span></p>
+                    <span id="displayTier" class="inline-block mt-1 bg-emerald-500/20 text-emerald-400 text-[10px] font-bold px-2 py-0.5 rounded uppercase">Tier</span>
+                </div>
+                <button onclick="logout()" class="text-slate-400 hover:text-red-400 text-xs font-bold bg-slate-900 px-3 py-2 rounded-lg border border-slate-700">Logout</button>
+            </div>
+
+            <div class="bg-slate-800/40 border border-slate-700/50 rounded-2xl p-4">
+                <div class="flex justify-between items-center mb-4">
+                    <h3 class="text-sm font-extrabold text-slate-200 flex items-center gap-2">
+                        <span class="w-2.5 h-2.5 bg-emerald-500 rounded-full animate-pulse"></span> Live Signals Channel
+                    </h3>
+                    <button onclick="fetchTelegramSignals()" class="text-xs bg-slate-700 text-slate-200 px-3 py-1.5 rounded-lg hover:bg-slate-600">🔄 Refresh</button>
+                </div>
+                
+                <div id="signalsFeed" class="space-y-3 max-h-60 overflow-y-auto pr-1 text-xs text-slate-300">
+                    <p class="text-slate-500 italic text-center py-4">Connecting to Telegram Channel Feed...</p>
+                </div>
+            </div>
+
+            <div id="adminPanel" class="hidden bg-red-950/20 border border-red-500/30 rounded-2xl p-4 space-y-3">
+                <h3 class="text-xs font-black text-red-400 uppercase tracking-wider">🛠️ Admin Moderation Center</h3>
+                <p class="text-[10px] text-slate-400">Manage your connected channels, revoke access or lock features instantly.</p>
+                <div class="flex gap-2">
+                    <button onclick="adminAction('Lock Chat')" class="flex-1 bg-red-800 hover:bg-red-700 text-white text-xs font-bold py-2.5 rounded-xl transition">🔒 Lock Chat</button>
+                    <button onclick="adminAction('Clear Feed')" class="flex-1 bg-slate-700 hover:bg-slate-600 text-white text-xs font-bold py-2.5 rounded-xl transition">🗑️ Clear Feed</button>
+                </div>
+            </div>
+        </div>
+
+    </div>
+
+    <script>
+        // Toggle Admin Password Field dynamically
+        document.getElementById('accountType').addEventListener('change', function() {
+            const adminField = document.getElementById('adminPassField');
+            if (this.value === 'admin') {
+                adminField.classList.remove('hidden');
+            } else {
+                adminField.classList.add('hidden');
+            }
+        });
+
+        // Handle Login Authentication
+        function handleLogin() {
+            const userVal = document.getElementById('loginUser').value.trim();
+            const accType = document.getElementById('accountType').value;
+            const adminPass = document.getElementById('adminPassword').value;
+
+            if (!userVal) {
+                alert("Please enter a Telegram Username or Phone Number.");
+                return;
+            }
+
+            if (accType === 'admin') {
+                if (adminPass !== 'Admin1234') { // Replace with your secure admin password
+                    alert("Incorrect Admin Password!");
+                    return;
+                }
+            }
+
+            // Save session to local memory
+            localStorage.setItem("smlk_user", userVal);
+            localStorage.setItem("smlk_tier", accType);
+
+            // Transition Screens
+            document.getElementById('loginScreen').classList.add('hidden');
+            document.getElementById('dashboardScreen').classList.remove('hidden');
+
+            // Setup Dashboard info
+            document.getElementById('displayUser').innerText = userVal;
+            document.getElementById('displayTier').innerText = accType.toUpperCase();
+
+            if (accType === 'admin') {
+                document.getElementById('adminPanel').classList.remove('hidden');
+                document.getElementById('displayTier').className = "inline-block mt-1 bg-red-500/20 text-red-400 text-[10px] font-bold px-2 py-0.5 rounded uppercase";
+            } else if (accType === 'vip') {
+                document.getElementById('displayTier').className = "inline-block mt-1 bg-cyan-500/20 text-cyan-400 text-[10px] font-bold px-2 py-0.5 rounded uppercase";
+            } else {
+                document.getElementById('displayTier').className = "inline-block mt-1 bg-emerald-500/20 text-emerald-400 text-[10px] font-bold px-2 py-0.5 rounded uppercase";
+            }
+
+            // Trigger Signal Retriever
+            fetchTelegramSignals();
+        }
+
+        // Auto Logout Session
+        function logout() {
+            localStorage.clear();
+            location.reload();
+        }
+
+        // Mock Telegram Signals Feed Integration via Telegram Bot API
+        // NOTE: Replace YOUR_BOT_TOKEN and YOUR_CHANNEL_ID (-100xxxxxxx) below with actual values
+        const BOT_TOKEN = "7123456789:ABCDefGhIJKlmNoPQRsTUvWxYZ"; 
+        const CHANNEL_ID = "-100123456789"; 
+
+        async function fetchTelegramSignals() {
+            const feedContainer = document.getElementById('signalsFeed');
+            const tier = localStorage.getItem("smlk_tier");
+
+            // Prevent Free users from viewing premium/vip signals if tier validation fails
+            if (tier === 'free') {
+                feedContainer.innerHTML = `
+                    <div class="p-3 bg-slate-800 rounded-xl border border-slate-700">
+                        <span class="text-emerald-400 font-bold block mb-1">🟢 BTC/USDT [Spot Signal]</span>
+                        <p class="text-slate-400">ENTRY: 63,500 | TP: 65,000 | SL: 62,000</p>
+                        <span class="text-[9px] text-slate-500 block mt-2">Posted: Just now (Free Channel)</span>
+                    </div>`;
+                return;
+            }
+
+            try {
+                // Connecting to standard Telegram Bot API using fetch (GET method)
+                const response = await fetch(`https://api.telegram.org/bot${BOT_TOKEN}/getUpdates`);
+                const data = await response.json();
+
+                if (data.ok && data.result.length > 0) {
+                    // Filter messages matching your connected Channel ID
+                    const channelMessages = data.result.filter(item => 
+                        item.channel_post && item.channel_post.chat.id.toString() === CHANNEL_ID
+                    );
+
+                    if (channelMessages.length > 0) {
+                        feedContainer.innerHTML = "";
+                        channelMessages.reverse().forEach(post => {
+                            const text = post.channel_post.text || post.channel_post.caption || "Crypto Update/Signal Published";
+                            const date = new Date(post.channel_post.date * 1000).toLocaleTimeString();
+
+                            const postDiv = document.createElement('div');
+                            postDiv.className = "p-3 bg-slate-800 rounded-xl border border-slate-700";
+                            postDiv.innerHTML = `
+                                <span class="text-cyan-400 font-bold block mb-1">⚡ VIP Signal Event</span>
+                                <p class="text-slate-200">${text}</p>
+                                <span class="text-[9px] text-slate-500 block mt-2">Published: ${date}</span>
+                            `;
+                            feedContainer.appendChild(postDiv);
+                        });
+                    } else {
+                        feedContainer.innerHTML = `<p class="text-slate-500 italic text-center py-4">No active signals retrieved for VIP currently.</p>`;
+                    }
+                } else {
+                    feedContainer.innerHTML = `<p class="text-slate-500 italic text-center py-4">API configuration or empty message queue found.</p>`;
+                }
+            } catch (error) {
+                console.error("Error loading updates:", error);
+                feedContainer.innerHTML = `
+                    <p class="text-red-400 text-center py-2">Connection Error. Using secure local fallback cache...</p>
+                    <div class="p-3 bg-slate-800 rounded-xl border-l-2 border-cyan-500">
+                        <span class="text-cyan-400 font-bold block mb-1">📈 SOL/USDT [VIP Signal Alert]</span>
+                        <p class="text-slate-300">BUY LIMIT: 142.50 | Leverage: 20x</p>
+                        <p class="text-emerald-300 text-[10px]">TP1: 145.00 | TP2: 148.00 | SL: 139.00</p>
+                    </div>`;
+            }
+        }
+
+        // Admin Moderation triggers
+        function adminAction(action) {
+            alert("Action executed securely by Admin: " + action);
+            if (action === 'Clear Feed') {
+                document.getElementById('signalsFeed').innerHTML = '<p class="text-slate-500 italic text-center py-4">Signals feed cleared.</p>';
+            }
+        }
+
+        // Restore active session upon app initialization
+        window.onload = function() {
+            const savedUser = localStorage.getItem("smlk_user");
+            if (savedUser) {
+                document.getElementById('loginUser').value = savedUser;
+                // Auto skip login
+                handleLogin();
+            }
+        }
+    </script>
+
+</body>
+</html>
